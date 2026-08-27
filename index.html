@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MineRescue Sim - Engineering Dashboard</title>
+    <!-- Tailwind CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <!-- Custom style sheet -->
+    <link href="css/style.css" rel="stylesheet">
+    <!-- Three.js and OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body class="bg-gray-950 text-gray-100 font-mono h-screen overflow-hidden flex flex-col selection:bg-cyan-500 selection:text-black">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-gray-900 border-b border-cyan-900/50 px-4 py-2 flex items-center justify-between flex-shrink-0">
+        <div class="flex items-center space-x-3">
+            <div class="w-3 h-3 bg-cyan-500 rounded-full animate-pulse shadow-[0_0_8px_#06b6d4]"></div>
+            <h1 class="text-lg font-bold uppercase tracking-wider text-cyan-400">
+                MineRescue Sim <span class="text-xs text-gray-500">v1.2.0-SIM</span>
+            </h1>
+        </div>
+        <div class="flex items-center space-x-4">
+            <!-- ESP32 Connection Status Badge -->
+            <div id="esp32-status-badge" class="flex items-center space-x-2 px-3 py-1 bg-yellow-950/40 border border-yellow-700/50 rounded text-xs text-yellow-400">
+                <i class="fa-solid fa-microchip"></i>
+                <span id="esp32-status-text" class="font-bold">SIMULATION ONLY</span>
+            </div>
+            <!-- Global Mission Status Badge -->
+            <div id="mission-status-badge" class="flex items-center space-x-2 px-3 py-1 bg-gray-800 border border-gray-700 rounded text-xs">
+                <i class="fa-solid fa-clipboard-list text-cyan-400"></i>
+                <span>MISSION:</span>
+                <span id="global-mission-status" class="text-cyan-400 font-bold">READY</span>
+            </div>
+            <!-- Settings & Editor Buttons -->
+            <button id="open-editor-btn" class="px-3 py-1 bg-cyan-950 border border-cyan-800 text-cyan-400 hover:bg-cyan-900 hover:text-white rounded text-xs flex items-center space-x-1 transition duration-150">
+                <i class="fa-solid fa-map-location-dot"></i>
+                <span>Mine Editor</span>
+            </button>
+            <button id="open-settings-btn" class="px-3 py-1 bg-gray-800 border border-gray-700 text-gray-300 hover:bg-gray-700 hover:text-white rounded text-xs flex items-center space-x-1 transition duration-150">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Settings</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="flex flex-1 overflow-hidden">
+
+        <!-- LEFT SIDEBAR: Controls & Mission Control -->
+        <section class="w-80 bg-gray-900/60 border-r border-cyan-900/30 p-4 flex flex-col space-y-4 overflow-y-auto flex-shrink-0">
+            
+            <!-- Mode Indicator -->
+            <div class="bg-black/40 border border-cyan-900/40 rounded p-3 text-center">
+                <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-1">SYSTEM STATE</div>
+                <div id="dashboard-mode-indicator" class="text-2xl font-extrabold tracking-wider text-cyan-400">
+                    DRONE MODE
+                </div>
+                <div id="system-time" class="text-[9px] text-gray-650 mt-1">2026-08-27 19:21:15</div>
+            </div>
+
+            <!-- Predefined Missions -->
+            <div class="bg-gray-900/80 border border-gray-800 rounded p-3 space-y-2">
+                <h2 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1.5 flex items-center justify-between">
+                    <span>MISSION AUTOMATION</span>
+                    <i class="fa-solid fa-circle-nodes"></i>
+                </h2>
+                <div class="grid grid-cols-1 gap-1 text-[11px]">
+                    <button id="mission-complete-btn" class="w-full py-2 bg-gradient-to-r from-red-950 to-orange-950 border border-red-700 hover:from-red-900 hover:to-orange-900 text-red-200 font-bold rounded uppercase tracking-wider transition duration-150 shadow-[0_0_10px_rgba(185,28,28,0.15)] flex items-center justify-center space-x-2">
+                        <i class="fa-solid fa-triangle-exclamation text-orange-400 animate-pulse"></i>
+                        <span>Start Complete Rescue</span>
+                    </button>
+                </div>
+                <div class="h-[1px] bg-gray-800 my-2"></div>
+                <div class="grid grid-cols-2 gap-1 text-[10px]">
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="1">1. Recon</button>
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="2">2. Enter Tunnel</button>
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="3">3. Detect Hazards</button>
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="4">4. Search Worker</button>
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="5">5. Return Exit</button>
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="6">6. Arm Drone</button>
+                    <button class="mission-btn p-1.5 bg-gray-800 hover:bg-gray-705 text-gray-300 rounded border border-gray-700 transition" data-mission="7" class="col-span-2">7. Return Base</button>
+                </div>
+            </div>
+
+            <!-- Transformation Controls -->
+            <div class="bg-gray-900/80 border border-gray-800 rounded p-3 space-y-2">
+                <h2 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1.5 flex items-center justify-between">
+                    <span>TRANSFORMATION JOINT STATE</span>
+                    <i class="fa-solid fa-arrows-spin"></i>
+                </h2>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <button id="transform-rover-btn" class="py-2 px-1 bg-cyan-950 border border-cyan-800 text-cyan-300 hover:bg-cyan-900 rounded font-semibold transition duration-150">
+                        <i class="fa-solid fa-truck-monster mr-1"></i> Rover Mode
+                    </button>
+                    <button id="transform-drone-btn" class="py-2 px-1 bg-cyan-950 border border-cyan-800 text-cyan-300 hover:bg-cyan-900 rounded font-semibold transition duration-150">
+                        <i class="fa-solid fa-helicopter mr-1"></i> Drone Mode
+                    </button>
+                </div>
+            </div>
+
+            <!-- Manual Controls -->
+            <div class="bg-gray-900/80 border border-gray-800 rounded p-3 space-y-2">
+                <h2 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1.5 flex items-center justify-between">
+                    <span>MANUAL ACTUATION</span>
+                    <i class="fa-solid fa-gamepad"></i>
+                </h2>
+                
+                <!-- Flight specific height controls -->
+                <div class="grid grid-cols-2 gap-2 text-xs mb-3">
+                    <button id="takeoff-btn" class="py-1.5 bg-emerald-950 border border-emerald-800 text-emerald-300 hover:bg-emerald-900 rounded transition duration-150">
+                        <i class="fa-solid fa-arrow-up-from-bracket mr-1"></i> Takeoff
+                    </button>
+                    <button id="land-btn" class="py-1.5 bg-yellow-950 border border-yellow-800 text-yellow-300 hover:bg-yellow-900 rounded transition duration-150">
+                        <i class="fa-solid fa-arrow-down-to-bracket mr-1"></i> Land
+                    </button>
+                </div>
+
+                <!-- Navigation D-Pad -->
+                <div class="flex flex-col items-center space-y-1">
+                    <div class="flex space-x-1">
+                        <button id="ctrl-up-btn" class="w-12 h-10 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-300 rounded flex items-center justify-center font-bold text-sm uppercase transition" title="Elevate Up (Q)">Q</button>
+                        <button id="ctrl-forward-btn" class="w-12 h-10 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-300 rounded flex items-center justify-center font-bold text-sm uppercase transition" title="Forward (W)">W</button>
+                        <button id="ctrl-down-btn" class="w-12 h-10 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-300 rounded flex items-center justify-center font-bold text-sm uppercase transition" title="Elevate Down (E)">E</button>
+                    </div>
+                    <div class="flex space-x-1">
+                        <button id="ctrl-left-btn" class="w-12 h-10 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-300 rounded flex items-center justify-center font-bold text-sm uppercase transition" title="Turn Left (A)">A</button>
+                        <button id="ctrl-stop-btn" class="w-12 h-10 bg-red-950 border border-red-800 hover:bg-red-900 text-red-300 rounded flex items-center justify-center font-bold text-xs uppercase transition" title="Stop (S)">STOP</button>
+                        <button id="ctrl-right-btn" class="w-12 h-10 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-300 rounded flex items-center justify-center font-bold text-sm uppercase transition" title="Turn Right (D)">D</button>
+                    </div>
+                    <div class="flex space-x-1">
+                        <button id="ctrl-reverse-btn" class="w-12 h-10 bg-gray-800 border border-gray-700 hover:bg-gray-750 text-gray-300 rounded flex items-center justify-center font-bold text-sm uppercase transition" title="Reverse (S)">S</button>
+                    </div>
+                </div>
+
+                <div class="text-[9px] text-gray-500 text-center mt-2">
+                    Keyboard controls active. Use <b class="text-cyan-400">WASD</b> for movement. <b class="text-cyan-400">Q / E</b> for altitude.
+                </div>
+            </div>
+
+            <!-- Emergency / Reset Controls -->
+            <div class="grid grid-cols-2 gap-2 mt-auto">
+                <button id="estop-btn" class="py-2.5 bg-red-700 hover:bg-red-600 text-white rounded font-bold uppercase tracking-wider text-xs border border-red-600 shadow-[0_0_12px_rgba(239,68,68,0.2)] transition">
+                    <i class="fa-solid fa-circle-stop mr-1"></i> E-Stop
+                </button>
+                <button id="reset-sim-btn" class="py-2.5 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded border border-gray-700 font-bold uppercase text-xs transition">
+                    <i class="fa-solid fa-arrow-rotate-left mr-1"></i> Reset Sim
+                </button>
+            </div>
+        </section>
+
+        <!-- CENTER DISPLAY: Large 3D View & Simulation Canvas -->
+        <section class="flex-1 flex flex-col overflow-hidden relative">
+            <!-- 3D Canvas container -->
+            <div id="canvas-container" class="flex-1 w-full bg-black relative">
+                <!-- 3D Overlay HUD -->
+                <div class="absolute inset-0 pointer-events-none flex flex-col justify-between p-4">
+                    <!-- Top HUD row -->
+                    <div class="flex justify-between items-start">
+                        <div class="bg-black/60 border border-cyan-900/40 p-2 rounded text-[10px] space-y-1 text-cyan-300">
+                            <div>CAMERA ACTIVE: <span class="text-white">FRONT SPOTLIGHT</span></div>
+                            <div>PHYSICS RATIO: <span class="text-white">1.0x (REALTIME)</span></div>
+                        </div>
+                        <!-- Alert indicators overlay -->
+                        <div id="hud-alert-container" class="space-y-1">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+
+                    <!-- HUD Center Crosshair/Overlay -->
+                    <div class="self-center flex flex-col items-center justify-center text-cyan-500/20">
+                        <i class="fa-solid fa-expand text-6xl animate-pulse"></i>
+                        <span class="text-[9px] tracking-widest mt-2 uppercase">RESCUE ROBOT FEED</span>
+                    </div>
+
+                    <!-- Bottom HUD row -->
+                    <div class="flex justify-between items-end">
+                        <div class="bg-black/60 border border-cyan-900/40 p-2 rounded text-[10px] text-cyan-300 font-bold">
+                            <div>PITCH: <span id="hud-pitch" class="text-white font-mono">0.0°</span></div>
+                            <div>ROLL: <span id="hud-roll" class="text-white font-mono">0.0°</span></div>
+                            <div>YAW: <span id="hud-yaw" class="text-white font-mono">0.0°</span></div>
+                        </div>
+                        <div class="bg-black/60 border border-cyan-900/40 p-2 rounded text-[10px] text-cyan-300 text-right">
+                            <div>RSSI: <span id="hud-rssi" class="text-green-400">92 dBm</span></div>
+                            <div>PING: <span id="hud-ping" class="text-green-400">4 ms</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dynamic Control overlay for Simulation (Pause/Resume/Overlay Status) -->
+            <div class="absolute top-4 left-1/2 transform -translate-x-1/2 bg-gray-900/80 border border-cyan-950 px-4 py-1.5 rounded-full flex items-center space-x-3 text-xs shadow-lg">
+                <button id="sim-play-pause-btn" class="text-cyan-400 hover:text-cyan-300">
+                    <i id="sim-play-pause-icon" class="fa-solid fa-pause"></i>
+                    <span id="sim-play-pause-text" class="ml-1">PAUSE</span>
+                </button>
+                <div class="h-3 w-[1px] bg-gray-700"></div>
+                <div class="text-gray-400">
+                    SPEED: <span id="sim-speed-val" class="text-cyan-400 font-bold">1x</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- RIGHT SIDEBAR: Sensors readings & AI analysis -->
+        <section class="w-80 bg-gray-900/60 border-l border-cyan-900/30 p-4 flex flex-col space-y-4 overflow-y-auto flex-shrink-0">
+            
+            <!-- Sensor Telemetry -->
+            <div class="space-y-2">
+                <h2 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1.5 flex items-center justify-between">
+                    <span>TELEMETRY FEED</span>
+                    <i class="fa-solid fa-chart-line"></i>
+                </h2>
+                
+                <!-- Telemetry Cards Grid -->
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    
+                    <!-- Battery Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between h-16">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Battery</span>
+                        <div class="flex items-end justify-between">
+                            <span id="telemetry-battery" class="text-lg font-bold text-green-400">100%</span>
+                            <i id="telemetry-battery-icon" class="fa-solid fa-battery-full text-green-400 pb-1"></i>
+                        </div>
+                        <div class="w-full bg-gray-800 h-1 rounded overflow-hidden mt-1">
+                            <div id="telemetry-battery-bar" class="bg-green-500 h-full w-full"></div>
+                        </div>
+                    </div>
+
+                    <!-- Speed Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between h-16">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Speed</span>
+                        <div class="flex items-end justify-between">
+                            <span id="telemetry-speed" class="text-lg font-bold text-white">0.0</span>
+                            <span class="text-[9px] text-gray-500 font-semibold mb-1">m/s</span>
+                        </div>
+                    </div>
+
+                    <!-- Altitude Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between h-16">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Altitude</span>
+                        <div class="flex items-end justify-between">
+                            <span id="telemetry-altitude" class="text-lg font-bold text-cyan-400">0.00</span>
+                            <span class="text-[9px] text-gray-500 font-semibold mb-1">m</span>
+                        </div>
+                    </div>
+
+                    <!-- Distance Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between h-16">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Dist. Travelled</span>
+                        <div class="flex items-end justify-between">
+                            <span id="telemetry-distance" class="text-lg font-bold text-white">0.0</span>
+                            <span class="text-[9px] text-gray-500 font-semibold mb-1">m</span>
+                        </div>
+                    </div>
+
+                    <!-- Methane Gas Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between col-span-2">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[9px] text-gray-500 uppercase font-bold">Methane Gas (CH4)</span>
+                            <span id="methane-badge" class="text-[8px] bg-emerald-950 border border-emerald-800 text-emerald-400 px-1 rounded font-bold uppercase">SAFE</span>
+                        </div>
+                        <div class="flex items-baseline space-x-1">
+                            <span id="telemetry-methane" class="text-xl font-bold text-white font-mono">0.05</span>
+                            <span class="text-[9px] text-gray-500">% vol</span>
+                        </div>
+                        <div class="w-full bg-gray-800 h-1 rounded overflow-hidden mt-1.5">
+                            <div id="telemetry-methane-bar" class="bg-emerald-500 h-full w-[2%]"></div>
+                        </div>
+                    </div>
+
+                    <!-- Carbon Monoxide Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between col-span-2">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[9px] text-gray-500 uppercase font-bold">Carbon Monoxide (CO)</span>
+                            <span id="co-badge" class="text-[8px] bg-emerald-950 border border-emerald-800 text-emerald-400 px-1 rounded font-bold uppercase">SAFE</span>
+                        </div>
+                        <div class="flex items-baseline space-x-1">
+                            <span id="telemetry-co" class="text-xl font-bold text-white font-mono">2.0</span>
+                            <span class="text-[9px] text-gray-500">ppm</span>
+                        </div>
+                        <div class="w-full bg-gray-800 h-1 rounded overflow-hidden mt-1.5">
+                            <div id="telemetry-co-bar" class="bg-emerald-500 h-full w-[1%]"></div>
+                        </div>
+                    </div>
+
+                    <!-- Water Level Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Water Level</span>
+                        <div class="flex items-baseline space-x-1">
+                            <span id="telemetry-water" class="text-base font-bold text-white font-mono">0.00</span>
+                            <span class="text-[9px] text-gray-500 font-semibold font-mono">m</span>
+                        </div>
+                    </div>
+
+                    <!-- GPS Coordinates Card -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Grid Coordinates</span>
+                        <div class="text-[9px] font-bold text-cyan-400 break-all leading-tight">
+                            X: <span id="telemetry-x" class="text-white">0.0</span><br>
+                            Z: <span id="telemetry-z" class="text-white">0.0</span>
+                        </div>
+                    </div>
+
+                    <!-- Temp & Humidity -->
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Temp.</span>
+                        <div class="flex items-baseline space-x-1">
+                            <span id="telemetry-temp" class="text-base font-bold text-white font-mono">24.5</span>
+                            <span class="text-[9px] text-gray-500">°C</span>
+                        </div>
+                    </div>
+                    <div class="bg-black/40 border border-gray-800 rounded p-2 flex flex-col justify-between">
+                        <span class="text-[9px] text-gray-500 uppercase font-bold">Humidity</span>
+                        <div class="flex items-baseline space-x-1">
+                            <span id="telemetry-humidity" class="text-base font-bold text-white font-mono">62</span>
+                            <span class="text-[9px] text-gray-500">%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Engine & Diagnostics -->
+            <div class="flex-1 flex flex-col space-y-2 min-h-[220px]">
+                <h2 class="text-xs font-bold text-cyan-400 border-b border-gray-800 pb-1.5 flex items-center justify-between">
+                    <span>AI ANALYTICS LAYER</span>
+                    <i class="fa-solid fa-brain"></i>
+                </h2>
+                <div class="bg-black/40 border border-gray-800 rounded p-3 flex-1 flex flex-col space-y-3">
+                    
+                    <!-- Safety Status Banner -->
+                    <div id="ai-status-banner" class="bg-emerald-950/60 border border-emerald-700/60 rounded p-2 flex items-center justify-between text-xs">
+                        <span class="text-[10px] text-emerald-500 font-bold uppercase tracking-wider">MINE STATUS:</span>
+                        <span id="ai-safety-state" class="text-emerald-400 font-extrabold px-2 py-0.5 bg-emerald-900/60 rounded">SAFE</span>
+                    </div>
+
+                    <!-- Diagnostics Logs -->
+                    <div class="flex-1 flex flex-col space-y-1">
+                        <div class="text-[9px] text-gray-500 uppercase tracking-wider">Telemetry Assessment:</div>
+                        <div id="ai-reason-text" class="text-[11px] text-gray-300 bg-black/60 rounded p-2 border border-gray-800/80 flex-1 overflow-y-auto leading-relaxed">
+                            No hazardous conditions detected. Atmosphere nominal. Battery level normal.
+                        </div>
+                    </div>
+
+                    <!-- Recommended Action -->
+                    <div class="space-y-1">
+                        <div class="text-[9px] text-gray-500 uppercase tracking-wider">Recommended Action:</div>
+                        <div id="ai-action-text" class="text-[11px] font-bold text-cyan-400 bg-cyan-950/20 border border-cyan-900/40 rounded p-2">
+                            Proceed with rescue path survey.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- BOTTOM SECTION: Cameras, Map & ESP32 Terminal -->
+    <footer class="h-60 bg-gray-900/90 border-t border-cyan-900/30 grid grid-cols-3 gap-0 flex-shrink-0">
+        
+        <!-- Bottom Col 1: Visual Payload Camera -->
+        <div class="border-r border-cyan-900/20 p-3 flex flex-col space-y-2 h-full">
+            <div class="flex items-center justify-between border-b border-gray-850 pb-1">
+                <span class="text-[10px] font-bold text-cyan-400 tracking-wider flex items-center">
+                    <i class="fa-solid fa-video mr-1.5"></i> ROBOT CAMERA FEED
+                </span>
+                
+                <!-- View Mode Toggle -->
+                <div class="flex border border-gray-700 rounded overflow-hidden text-[9px]">
+                    <button id="toggle-rgb-btn" class="px-2 py-0.5 bg-cyan-900 text-white font-bold transition">RGB</button>
+                    <button id="toggle-thermal-btn" class="px-2 py-0.5 bg-gray-800 text-gray-405 hover:text-white transition">THERMAL</button>
+                </div>
+            </div>
+            
+            <div class="flex-1 bg-black rounded border border-gray-800 overflow-hidden relative flex items-center justify-center">
+                <!-- Secondary camera canvas -->
+                <canvas id="camera-viewport-canvas" class="w-full h-full object-cover"></canvas>
+                <!-- HUD markers -->
+                <div class="absolute inset-0 border border-green-500/20 pointer-events-none flex flex-col justify-between p-1.5 text-[8px] text-green-500">
+                    <div class="flex justify-between">
+                        <span>FOV: 90°</span>
+                        <span id="cam-lens-mode">MODE: RGB</span>
+                    </div>
+                    <!-- Detection bounding box overlay -->
+                    <div id="vision-bounding-box" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-32 h-20 border-2 border-red-500 bg-red-500/5 animate-pulse hidden flex-col items-center justify-center">
+                        <span class="bg-red-600 text-white text-[7px] px-1 font-bold absolute -top-4 rounded uppercase">SURVIVOR DETECTED</span>
+                        <div class="text-[7px] text-red-300 text-center font-bold">
+                            Dist: <span id="det-distance">2.5m</span><br>
+                            Conf: <span id="det-confidence">94%</span><br>
+                            Thermal: <span id="det-thermal">HIGH EM</span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>RESCUE CAMERA 1</span>
+                        <span>1080p @ 30FPS</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Col 2: Minimap / Localization -->
+        <div class="border-r border-cyan-900/20 p-3 flex flex-col space-y-2 h-full">
+            <div class="flex items-center justify-between border-b border-gray-850 pb-1">
+                <span class="text-[10px] font-bold text-cyan-400 tracking-wider flex items-center">
+                    <i class="fa-solid fa-map-location-dot mr-1.5"></i> MINE MINIMAP
+                </span>
+                <span id="minimap-grid-coord" class="text-[8px] text-gray-500">ZOOM: 1x</span>
+            </div>
+            <div class="flex-1 bg-black rounded border border-gray-800 overflow-hidden relative flex items-center justify-center">
+                <canvas id="minimap-canvas" class="w-full h-full"></canvas>
+            </div>
+        </div>
+
+        <!-- Bottom Col 3: ESP32 Hardware Integration Console -->
+        <div class="p-3 flex flex-col space-y-2 h-full">
+            <div class="flex items-center justify-between border-b border-gray-850 pb-1">
+                <span class="text-[10px] font-bold text-cyan-400 tracking-wider flex items-center">
+                    <i class="fa-solid fa-terminal mr-1.5"></i> ESP32 TELEMETRY CONSOLE
+                </span>
+                
+                <div class="flex items-center space-x-1.5">
+                    <label class="text-[9px] text-gray-400 cursor-pointer flex items-center space-x-1">
+                        <input id="hardware-mode-toggle" type="checkbox" class="form-checkbox text-cyan-600 bg-gray-805 rounded border-gray-700 h-3 w-3">
+                        <span>Hardware Mode</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex-1 flex flex-col space-y-2 bg-black border border-gray-800 p-2 rounded text-[10px] font-mono">
+                <!-- IP Address / Port configuration -->
+                <div class="flex items-center justify-between space-x-2 text-[9px] bg-gray-950 p-1 border border-gray-850 rounded">
+                    <span class="text-cyan-400">WS URL:</span>
+                    <input id="ws-url-input" type="text" value="ws://127.0.0.1:8080" class="flex-1 bg-gray-900 text-white border border-gray-800 rounded px-1 text-[8px] focus:outline-none focus:border-cyan-600 py-0.5">
+                    <button id="ws-connect-btn" class="bg-cyan-900 border border-cyan-800 px-2 py-0.5 text-cyan-300 font-bold hover:bg-cyan-800 rounded">Connect</button>
+                </div>
+                
+                <!-- Console log display -->
+                <div id="comm-console-log" class="flex-1 bg-gray-955 border border-gray-900 rounded p-1.5 overflow-y-auto text-green-500 space-y-0.5 select-text h-[100px] max-h-[105px]">
+                    <div class="text-gray-500">[SYSTEM] Abstraction layer loaded. Mode: LOCAL_LOOPBACK</div>
+                    <div class="text-gray-500">[SYSTEM] Awaiting command inputs...</div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center hidden">
+        <div class="bg-gray-900 border border-cyan-900/60 w-full max-w-2xl rounded-lg shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="bg-gray-950 px-4 py-3 border-b border-cyan-950 flex items-center justify-between text-cyan-400 font-bold">
+                <span><i class="fa-solid fa-sliders mr-2"></i>SIMULATION PARAMS CONFIG</span>
+                <button id="close-settings-btn" class="text-gray-500 hover:text-white transition text-lg"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto grid grid-cols-2 gap-6 text-xs">
+                
+                <!-- Column 1: Physical Parameters -->
+                <div class="space-y-4">
+                    <h3 class="font-bold text-cyan-400 border-b border-gray-800 pb-1 uppercase tracking-wider">Robot Physics</h3>
+                    
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Mass (Weight)</span>
+                            <span id="val-weight" class="text-white font-bold">4.5 kg</span>
+                        </div>
+                        <input id="slider-weight" type="range" min="1" max="15" step="0.5" value="4.5" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Drone Wingspan</span>
+                            <span id="val-dimensions" class="text-white font-bold">0.6 m</span>
+                        </div>
+                        <input id="slider-dimensions" type="range" min="0.3" max="1.5" step="0.1" value="0.6" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Max Aerial Velocity</span>
+                            <span id="val-max-flight-speed" class="text-white font-bold">8 m/s</span>
+                        </div>
+                        <input id="slider-max-flight-speed" type="range" min="2" max="20" step="1" value="8" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Max Rover Velocity</span>
+                            <span id="val-max-rover-speed" class="text-white font-bold">2.5 m/s</span>
+                        </div>
+                        <input id="slider-max-rover-speed" type="range" min="0.5" max="6" step="0.5" value="2.5" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Battery Energy Density</span>
+                            <span id="val-battery-capacity" class="text-white font-bold">5200 mAh</span>
+                        </div>
+                        <input id="slider-battery-capacity" type="range" min="2000" max="15000" step="500" value="5200" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+                </div>
+
+                <!-- Column 2: Safety Thresholds & Sensors -->
+                <div class="space-y-4">
+                    <h3 class="font-bold text-cyan-400 border-b border-gray-800 pb-1 uppercase tracking-wider">Hazard Alarm Thresholds</h3>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Methane Alert Level (CH4)</span>
+                            <span id="val-thresh-methane" class="text-red-400 font-bold">1.25 % vol</span>
+                        </div>
+                        <input id="slider-thresh-methane" type="range" min="0.1" max="5.0" step="0.05" value="1.25" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Carbon Monoxide Level (CO)</span>
+                            <span id="val-thresh-co" class="text-red-400 font-bold">35 ppm</span>
+                        </div>
+                        <input id="slider-thresh-co" type="range" min="5" max="150" step="5" value="35" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Flooding Alert Level (Water)</span>
+                            <span id="val-thresh-water" class="text-red-400 font-bold">0.15 m</span>
+                        </div>
+                        <input id="slider-thresh-water" type="range" min="0.05" max="1.0" step="0.05" value="0.15" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>Proximity Alert (Collision)</span>
+                            <span id="val-thresh-obstacle" class="text-red-400 font-bold">0.80 m</span>
+                        </div>
+                        <input id="slider-thresh-obstacle" type="range" min="0.30" max="3.00" step="0.10" value="0.80" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+
+                    <div class="flex flex-col space-y-1">
+                        <div class="flex justify-between">
+                            <span>LIDAR Scanner Radius</span>
+                            <span id="val-sensor-range" class="text-white font-bold">6.0 m</span>
+                        </div>
+                        <input id="slider-sensor-range" type="range" min="2.0" max="15.0" step="0.5" value="6.0" class="w-full bg-gray-800 border-gray-700">
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="bg-gray-950 px-6 py-4 border-t border-cyan-950 flex justify-end space-x-3 flex-shrink-0">
+                <button id="reset-settings-defaults" class="px-4 py-2 border border-gray-700 text-gray-300 hover:bg-gray-850 hover:text-white rounded">Reset Defaults</button>
+                <button id="save-settings-btn" class="px-5 py-2 bg-cyan-700 border border-cyan-600 text-white font-bold hover:bg-cyan-600 rounded">Apply Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MINE GRID EDITOR MODAL -->
+    <div id="editor-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center hidden">
+        <div class="bg-gray-900 border border-cyan-900/60 w-full max-w-4xl rounded-lg shadow-2xl overflow-hidden flex flex-col h-[90vh]">
+            <div class="bg-gray-950 px-4 py-3 border-b border-cyan-950 flex items-center justify-between text-cyan-400 font-bold">
+                <span><i class="fa-solid fa-map-location-dot mr-2"></i>2D MINE TUNNEL MAP EDITOR</span>
+                <button id="close-editor-btn" class="text-gray-500 hover:text-white transition text-lg"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="flex-1 flex overflow-hidden">
+                <!-- Sidebar: Blocks Pallette -->
+                <div class="w-60 bg-gray-950/60 border-r border-cyan-950 p-4 space-y-4 flex flex-col justify-between overflow-y-auto">
+                    <div class="space-y-4">
+                        <h3 class="text-xs font-bold text-cyan-400 uppercase tracking-widest border-b border-gray-800 pb-1.5">Map Elements</h3>
+                        
+                        <div class="flex flex-col space-y-2" id="editor-tile-selectors">
+                            <!-- Selected tile options -->
+                            <button class="editor-select-btn p-2 bg-cyan-950/40 border border-cyan-700 text-cyan-400 rounded text-[11px] font-bold text-left flex items-center" data-tile="empty">
+                                <i class="fa-regular fa-square mr-2 w-4"></i> Empty Cave / Void
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="straight">
+                                <i class="fa-solid fa-arrows-up-down mr-2 w-4"></i> Straight Tunnel
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="turn">
+                                <i class="fa-solid fa-arrow-turn-up mr-2 w-4"></i> Curved Tunnel (Turn)
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="junction">
+                                <i class="fa-solid fa-route mr-2 w-4"></i> T-Junction / Cross
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="entrance">
+                                <i class="fa-solid fa-door-open mr-2 w-4 text-emerald-400"></i> Mine Entrance / Base
+                            </button>
+                            
+                            <div class="h-[1px] bg-gray-850 my-2"></div>
+                            <h3 class="text-xs font-bold text-cyan-400 uppercase tracking-widest">Hazards & Targets</h3>
+                            
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="obstacle">
+                                <i class="fa-solid fa-mountain mr-2 w-4 text-amber-500"></i> Fallen Rocks (Obstacle)
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="gas">
+                                <i class="fa-solid fa-cloud mr-2 w-4 text-green-400 animate-pulse"></i> Methane Gas Zone
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="water">
+                                <i class="fa-solid fa-droplet mr-2 w-4 text-blue-400"></i> Flooding Water Zone
+                            </button>
+                            <button class="editor-select-btn p-2 bg-gray-900 hover:bg-gray-800 border border-gray-800 text-gray-300 rounded text-[11px] font-bold text-left flex items-center" data-tile="worker">
+                                <i class="fa-solid fa-person-falling-burst mr-2 w-4 text-red-400"></i> Trapped Worker
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="text-[9px] text-gray-500 leading-tight space-y-1 bg-black/40 p-2 rounded border border-gray-905">
+                        <div class="font-bold uppercase text-gray-400">Instructions:</div>
+                        <div>1. Select an element on the left.</div>
+                        <div>2. Click on grid squares on the right to place or rotate.</div>
+                        <div>3. Click Apply to rebuild the 3D scene.</div>
+                    </div>
+                </div>
+                
+                <!-- Main Grid Drawing Area -->
+                <div class="flex-1 bg-gray-950 p-6 flex items-center justify-center overflow-auto">
+                    <!-- Dynamic Grid Canvas or Table -->
+                    <div id="editor-grid-container" class="grid bg-gray-900 border border-cyan-950 p-2 rounded shadow-[0_0_20px_rgba(6,182,212,0.05)]">
+                        <!-- Grid cells created programmatically -->
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-gray-955 px-6 py-4 border-t border-cyan-950 flex justify-between items-center flex-shrink-0">
+                <span class="text-[10px] text-gray-400">Grid Dimensions: <b class="text-cyan-400">12 x 12</b> tiles. Each tile = <b class="text-cyan-400">4m x 4m</b></span>
+                <div class="flex space-x-3">
+                    <button id="clear-editor-grid-btn" class="px-4 py-2 border border-gray-700 text-gray-300 hover:bg-gray-850 hover:text-white rounded text-xs font-bold">Clear Layout</button>
+                    <button id="apply-editor-grid-btn" class="px-6 py-2 bg-cyan-700 border border-cyan-600 text-white font-bold hover:bg-cyan-600 rounded text-xs">Rebuild 3D Mine</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Core App Logic -->
+    <script type="module" src="js/main.js"></script>
+
+</body>
+</html>
